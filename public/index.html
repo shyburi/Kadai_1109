@@ -1,0 +1,313 @@
+
+<!-- saved from url=(0054)https://web.sfc.keio.ac.jp/~slash/ABC/ac/11_accel.html -->
+<html class="ui-mobile"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><!--<base href="https://web.sfc.keio.ac.jp/~slash/ABC/ac/11_accel.html">--><base href=".">
+    <title>jQuery Mobile page</title>
+    
+    <meta name="viewport" content="width=device-width,user-scalable=no,initial-scale=1,maximum-scale=1">
+    <meta name="mobile-web-app-capable" content="yes">
+    
+    <link rel="stylesheet" href="./Kadai_Homepage_files/TOBASIC.css">
+    <link rel="stylesheet" href="./Kadai_Homepage_files/jquery.mobile.icons.min.css">
+
+    <script src="./Kadai_Homepage_files/jquery-1.11.1.min.js"></script> 
+    <script src="./Kadai_Homepage_files/jquery.mobile-1.4.5.min.js"></script>
+
+    <link rel="stylesheet" href="./Kadai_Homepage_files/jquery.mobile.structure-1.4.5.min.css"> 
+  </head>
+  
+  <body class="ui-mobile-viewport ui-overlay-a"><div data-role="page" data-url="/~slash/ABC/ac/11_accel.html" tabindex="0" class="ui-page ui-page-theme-a ui-page-active" style="">
+    <div style="align: center;">
+      <button onclick="requestMotionPermission();" class=" ui-btn ui-shadow ui-corner-all">Get permission and start sensing</button>
+      <button onclick="stopDeviceMotion();" class=" ui-btn ui-shadow ui-corner-all">Stop</button>
+    </div>
+    <h2>Activity Recognition</h2>
+    <h3>(3) Classification result</h3>
+    <ul>
+    <li> Result: <span id="current_result" style="color:red;font-size:2.0em; font-weight: bold; border-top: 1px solid black; border-bottom: 1px solid black;">null</span> </li> 
+    </ul>
+    
+    <h3>(2) Features for this time window</h3>
+    <ul>
+    <li> min x: <span id="xmin">0</span> </li>
+    <li> max x: <span id="xmax">0</span> </li>
+    <li> ave x: <span id="xave">0</span> </li>
+
+    <li> min y: <span id="ymin">0</span> </li>
+    <li> max y: <span id="ymax">0</span> </li>
+    <li> ave y: <span id="yave">0</span> </li>
+
+    <li> min z: <span id="zmin">0</span> </li>
+    <li> max z: <span id="zmax">0</span> </li>
+    <li> ave z: <span id="zave">0</span> </li>
+    </ul>
+
+    <h3>(1) Raw sensor values for this time window</h3>
+    <ul>
+    <li> X: <span id="accel-x">0</span> </li> 
+    <li> Y: <span id="accel-y">0</span> </li> 
+    <li> Z: <span id="accel-z">0</span> </li>
+    </ul>
+    
+    <textarea id="raw-data" style="width: 90%; height: 52px;" class="ui-input-text ui-shadow-inset ui-body-inherit ui-corner-all ui-textinput-autogrow"></textarea>
+
+    <hr>
+
+    <h2>レポート記述欄 / Report</h2>
+    <ul>
+      <li>渡邉鋼太郎:</li>
+      <li>環境情報学部:</li>
+      <li>4:</li>
+      <li>72148427:</li>
+      <li>t21842kw@sfc.keio.ac.jp:</li>
+    </ul>
+
+    <h3>Collected Data / 収集した行動データ</h3>
+    <ul>
+      <li>音楽を聴きながら歩く, 散歩, ヒール歩き, 手に持って歩く</li>
+      <li>家の近所を歩き、測定しました。</li>
+      <li>普通に歩く時とほぼ変わらない感じがしたが、できるだけ乗れる音楽を聴いた。ヒール歩きではなるべく踵を上げて歩いた。</li>
+    </ul>
+
+    <h3>Features / 特徴量</h3>
+    <ul>
+      <li>ヒールや音楽を聴く、手に持って歩くの動きはそれぞれ揺れ方が違うと感じたため、加速度情報を使用した。</li>
+      <li>スマホの傾き情報。</li>
+      <li>情報をリスト化するときに、傾き情報も混ぜ込んだ。</li>
+    </ul>    
+
+    <h3>ML Model / 機械学習モデル</h3>
+    <ul>
+      <li>xvariance <= 4.20828
+        |    yvariance <= 0.599228
+        |    |    xave <= -0.455802: walk (4.0/1.0)
+        |    |    xave > -0.455802: wandering (11.0/1.0)
+        |    yvariance > 0.599228: walk (49.0/1.0)
+        xvariance > 4.20828
+        |    xvariance <= 13.0729
+        |    |    zmax <= 20.2094: heel_walk (22.0/1.0)
+        |    |    zmax > 20.2094: walk (2.0)
+        |    xvariance > 13.0729
+        |    |    xmin <= -8.86081: holding_walk (17.0)
+        |    |    xmin > -8.86081: heel_walk (13.0/6.0)</li>
+      <li>一度でスムーズに決定木が生成されなかったため、何度か特徴量計算を行った。</li>
+    </ul>
+
+    <h3>Real-time execution result / 実機に移植しての性能評価</h3>
+    <ul>
+      <li>やや精度良く、歩き方の違いが取れた。</li>
+      <li>腕を歩立ったりする、大きい動きは検知しやすかった。</li>
+    </ul>
+
+  
+
+
+
+<script type="text/javascript">
+
+    alert("Welcome to example Activity Recognition (11).");
+    
+    //CONFIG: Length of each time window
+    const NUM_DATA_PER_FRAME = 200;
+    
+    //Arrays for saving the raw sensor data
+    var xdata = [];
+    var ydata = [];
+    var zdata = [];
+    var num_data = 0;
+    
+    //Features
+    var xmin = 0.0;
+    var xmax = 0.0;
+    var xave = 0.0;
+    var xvariance = 0.0; // Wekaのロジックで必要
+    var ymin = 0.0;
+    var ymax = 0.0;
+    var yave = 0.0;
+    var yvariance = 0.0; // Wekaのロジックで必要
+    var zmin = 0.0;
+    var zmax = 0.0;
+    var zave = 0.0;
+    var zvariance = 0.0; // Wekaのロジックで必要
+    
+    //////////////////////////////////////////////////////
+    //Function to get sensor access permission from the browser
+    //////////////////////////////////////////////////////
+    function requestMotionPermission(){
+        if ( DeviceMotionEvent &&
+            typeof DeviceMotionEvent.requestPermission === 'function' ){
+            // iOS 13+ の Safari
+            // 許可を取得
+            DeviceMotionEvent.requestPermission().then(permissionState => {
+            if (permissionState === 'granted') {
+                    // 許可を得られた場合、devicemotionをイベントリスナーに追加
+                window.addEventListener("devicemotion", handleAcceleration, false);
+            } else {
+                    // 許可を得られなかった場合の処理
+                console.log("Perrmission not granted!");
+                alert("Perrmission not granted!");
+            }
+            }).catch(console.error) // https通信でない場合などで許可を取得できなかった場合
+    
+        } else {
+            //For other devices
+            console.log("detected other device. so adding listener...");
+            window.addEventListener("devicemotion", handleAcceleration, false);
+        }
+    
+    }
+    
+    function stopDeviceMotion(){ 
+        window.removeEventListener("devicemotion", handleAcceleration, false);
+    }
+    
+    
+    ////////////////////////////////////////////////////////////////////
+    //Function(1): 読み込まれてきた最新の加速度データ(X,Y,Z)を処理する関数
+    ////////////////////////////////////////////////////////////////////
+    function handleAcceleration(ev){
+    
+        //alert("" + event.acceleration.x + " " + event.acceleration.y + " " + event.acceleration.z);
+        $('#accel-x').text( ev.acceleration.x.toFixed(3) );
+        xdata.push(ev.acceleration.x);
+        $('#accel-y').text( ev.acceleration.y.toFixed(3) );
+        ydata.push(ev.acceleration.y);
+        $('#accel-z').text( ev.acceleration.z.toFixed(3) );
+        zdata.push(ev.acceleration.z);
+        $('#raw-data').append(ev.acceleration.x + ", " + ev.acceleration.y + ", " + ev.acceleration.z + "\n");
+    
+        num_data++;
+        //If we have enough raw sensor data...
+        if( num_data == NUM_DATA_PER_FRAME ){
+    
+        //execute feature calculations.
+        featureExtraction();
+    
+        //Let's classify the activity!
+        // 特徴量をオブジェクトとしてclassify関数に渡す
+        var features = {
+            xmin: xmin,
+            xmax: xmax,
+            xave: xave,
+            xvariance: xvariance,
+            ymin: ymin,
+            ymax: ymax,
+            yave: yave,
+            yvariance: yvariance,
+            zmin: zmin,
+            zmax: zmax,
+            zave: zave,
+            zvariance: zvariance
+        };
+        
+        var current_activity = classify(features);
+        $('#current_result').text( current_activity );
+        
+        //clear the raw sensor data
+        xdata=[];
+        ydata=[];
+        zdata=[];
+        //Clear the textarea 
+        $('#raw-data').empty();
+        //Counter back to 0
+        num_data=0;
+        }
+        
+    }
+    
+    ////////////////////////////////////////////////////////////////////
+    //Function(2):センサデータから "feature"(特徴量)を計算する関数
+    //  - Wekaのロジックで必要な分散(variance)の計算を追加
+    ////////////////////////////////////////////////////////////////////
+    //helper func. to calculate average
+    const arrAvg = arr => arr.reduce((a,b) => a + b, 0) / arr.length
+    
+    //helper func. to calculate variance
+    function calculateVariance(arr, avg) {
+        var squareDiffs = arr.map(function(value){
+            var diff = value - avg;
+            return diff * diff;
+        });
+        var avgSquareDiff = arrAvg(squareDiffs);
+        return avgSquareDiff;
+    }
+    
+    function featureExtraction(){
+        // X-axis
+        xmin = Math.min.apply(Math, xdata); $('#xmin').text(xmin.toFixed(3));
+        xmax = Math.max.apply(Math, xdata); $('#xmax').text(xmax.toFixed(3));
+        xave = arrAvg(xdata); $('#xave').text(xave.toFixed(3));
+        xvariance = calculateVariance(xdata, xave); // 分散を計算
+        
+        // Y-axis
+        ymin = Math.min.apply(Math, ydata); $('#ymin').text(ymin.toFixed(3));
+        ymax = Math.max.apply(Math, ydata); $('#ymax').text(ymax.toFixed(3));
+        yave = arrAvg(ydata); $('#yave').text(yave.toFixed(3));
+        yvariance = calculateVariance(ydata, yave); // 分散を計算
+    
+        // Z-axis
+        zmax = Math.max.apply(Math, zdata); $('#zmax').text(zmax.toFixed(3));
+        zmin = Math.min.apply(Math, zdata); $('#zmin').text(zmin.toFixed(3));
+        zave = arrAvg(zdata); $('#zave').text(zave.toFixed(3));
+        zvariance = calculateVariance(zdata, zave); // 分散を計算
+    }
+    
+    ////////////////////////////////////////////////////////////////////
+    //Function(3): Wekaで訓練した決定木ロジックを移植した分類関数
+    ////////////////////////////////////////////////////////////////////
+    function classify(features){
+        
+        // Weka J48 pruned tree ロジック (正答率 81.35%)
+        // 変数: xvariance, yvariance, xave, zmax, xmin
+        
+        // 最初の分岐: xvariance <= 4.20828 か？
+        if (features.xvariance <= 4.20828) {
+            
+            // --- xvariance <= 4.20828 のブランチ ---
+            
+            // 第二の分岐: yvariance <= 0.599228 か？
+            if (features.yvariance <= 0.599228) {
+                
+                // 第三の分岐: xave <= -0.455802 か？
+                if (features.xave <= -0.455802) {
+                    return 'walk'; 
+                } else {
+                    return 'wandering'; 
+                }
+            } else {
+                // yvariance > 0.599228 の場合
+                return 'walk';
+            }
+            
+        } else {
+            
+            // --- xvariance > 4.20828 のブランチ ---
+            
+            // 第二の分岐: xvariance <= 13.0729 か？
+            if (features.xvariance <= 13.0729) {
+                
+                // 第三の分岐: zmax <= 20.2094 か？
+                if (features.zmax <= 20.2094) {
+                    return 'heel_walk'; 
+                } else {
+                    return 'walk';
+                }
+            } else {
+                
+                // xvariance > 13.0729 の場合
+                // 第三の分岐: xmin <= -8.86081 か？
+                if (features.xmin <= -8.86081) {
+                    return 'holding_walk'; 
+                } else {
+                    return 'heel_walk'; 
+                }
+            }
+        }
+    
+    }
+    
+    </script>
+<!--  ===========================================  -->
+
+
+
+</div><div class="ui-loader ui-corner-all ui-body-a ui-loader-default"><span class="ui-icon-loading"></span><h1>loading</h1></div></body><!--  ===========================================  --></html>
